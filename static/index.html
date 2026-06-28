@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inference Engine</title>
+<style>
+  :root{
+    --bg:#f4f5f7;
+    --surface:#ffffff;
+    --border:#e5e7eb;
+    --text:#111827;
+    --text-dim:#6b7280;
+    --text-faint:#9ca3af;
+    --accent:#4f46e5;
+    --accent-dim:#eef2ff;
+    --green:#16a34a;
+    --green-dim:#ecfdf5;
+    --red:#dc2626;
+    --red-dim:#fef2f2;
+    --blue:#2563eb;
+    --blue-dim:#eff6ff;
+    --orange:#d97706;
+    --orange-dim:#fffbeb;
+    --gray:#9ca3af;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;
+    font-size:14px;
+    line-height:1.5;
+  }
+  .app{max-width:1180px;margin:0 auto;padding:0 20px 40px}
+
+  /* ---- topbar ---- */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px 0;
+  }
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+  .brand h1{font-size:17px;font-weight:600;margin:0}
+  .brand .sub{font-size:12px;color:var(--text-faint)}
+  .status-pill{
+    display:flex;align-items:center;gap:8px;
+    background:var(--surface);border:1px solid var(--border);border-radius:999px;
+    padding:6px 14px;font-size:12px;color:var(--text-dim);box-shadow:var(--shadow);
+  }
+  .status-pill .led{width:8px;height:8px;border-radius:50%;background:var(--green)}
+  .status-pill.offline .led{background:var(--red)}
+
+  /* ---- layout ---- */
+  .layout{display:grid;grid-template-columns:420px 1fr;gap:20px;align-items:start}
+  @media (max-width: 880px){.layout{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px;
+  }
+  .card + .card{margin-top:16px}
+  .card h2{font-size:13px;font-weight:600;margin:0 0 12px;color:var(--text-dim);
+    text-transform:uppercase;letter-spacing:.04em}
+
+  /* ---- tabs ---- */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);
+    padding:4px;border-radius:8px;margin-bottom:16px}
+  .tab{
+    text-align:center;padding:8px 6px;border-radius:6px;cursor:pointer;
+    font-size:12.5px;font-weight:500;color:var(--text-dim);transition:all .15s;
+  }
+  .tab.active{background:var(--surface);color:var(--accent);box-shadow:var(--shadow)}
+
+  label.field-label{display:block;font-size:12px;font-weight:600;color:var(--text-dim);margin:0 0 6px}
+  textarea, input[type=file]{
+    width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;
+    font-size:13.5px;font-family:inherit;resize:vertical;background:#fff;color:var(--text)
+  }
+  textarea:focus{outline:none;border-color:var(--accent)}
+  .dropzone{
+    border:1.5px dashed var(--border);border-radius:8px;padding:20px;text-align:center;
+    color:var(--text-faint);cursor:pointer;transition:.15s;
+  }
+  .dropzone:hover{border-color:var(--accent);color:var(--accent)}
+  .dropzone img{max-width:100%;max-height:160px;border-radius:6px;margin-top:8px}
+
+  button.primary{
+    width:100%;margin-top:14px;padding:11px;border:none;border-radius:8px;
+    background:var(--accent);color:#fff;font-weight:600;font-size:14px;cursor:pointer;
+    transition:.15s;
+  }
+  button.primary:hover{background:#4338ca}
+  button.primary:disabled{background:var(--gray);cursor:not-allowed}
+
+  /* ---- stat row ---- */
+  .stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{
+    background:var(--bg);border-radius:8px;padding:12px;text-align:center;
+  }
+  .stat .n{font-size:22px;font-weight:700}
+  .stat .l{font-size:11px;color:var(--text-faint);margin-top:2px}
+
+  .worker-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .w-dot{
+    width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(0,0,0,.06);
+    position:relative;cursor:default;
+  }
+  .w-dot.idle{background:var(--green)}
+  .w-dot.busy{background:var(--orange);animation:pulse 1.2s infinite}
+  .w-dot.dead{background:#d1d5db}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(217,119,6,.5)}100%{box-shadow:0 0 0 6px rgba(217,119,6,0)}}
+
+  .legend{display:flex;gap:14px;margin-top:10px;font-size:11px;color:var(--text-faint)}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+  /* ---- badges ---- */
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+    font-size:11.5px;font-weight:600;
+  }
+  .badge.pending{background:#f3f4f6;color:var(--text-dim)}
+  .badge.processing{background:var(--blue-dim);color:var(--blue)}
+  .badge.completed{background:var(--green-dim);color:var(--green)}
+  .badge.failed{background:var(--red-dim);color:var(--red)}
+
+  /* ---- history table ---- */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--text-faint);font-size:11px;font-weight:600;
+    text-transform:uppercase;letter-spacing:.03em;padding:6px 8px;border-bottom:1px solid var(--border)}
+  td{padding:9px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr.job-row{cursor:pointer}
+  tr.job-row:hover{background:var(--bg)}
+  .task-tag{font-size:11.5px;color:var(--text-dim)}
+  .empty{color:var(--text-faint);text-align:center;padding:24px 0;font-size:13px}
+
+  /* ---- result panel ---- */
+  #result-wrap{margin-top:16px}
+  .result-placeholder{color:var(--text-faint);font-size:13px;text-align:center;padding:30px 0}
+  .sentiment-result{display:flex;flex-direction:column;gap:10px}
+  .sentiment-label{font-size:20px;font-weight:700}
+  .sentiment-label.positive{color:var(--green)}
+  .sentiment-label.negative{color:var(--red)}
+  .score-bar-track{height:8px;background:var(--bg);border-radius:99px;overflow:hidden}
+  .score-bar-fill{height:100%;border-radius:99px;background:var(--accent)}
+  .score-bar-fill.positive{background:var(--green)}
+  .score-bar-fill.negative{background:var(--red)}
+
+  blockquote.summary{
+    margin:0;padding:12px 14px;border-left:3px solid var(--accent);
+    background:var(--accent-dim);border-radius:0 8px 8px 0;font-size:13.5px;color:var(--text)
+  }
+
+  .pred-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12.5px}
+  .pred-row .lbl{width:140px;flex-shrink:0;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pred-row .track{flex:1;height:8px;background:var(--bg);border-radius:99px;overflow:hidden}
+  .pred-row .fill{height:100%;background:var(--accent);border-radius:99px}
+  .pred-row .pct{width:42px;text-align:right;color:var(--text-faint);font-size:11.5px}
+
+  .canvas-wrap{position:relative;width:100%;border-radius:8px;overflow:hidden;background:var(--bg)}
+  .canvas-wrap canvas{width:100%;display:block}
+  .det-list{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .det-chip{
+    font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--accent-dim);
+    color:var(--accent);font-weight:600;
+  }
+
+  .err-text{color:var(--red);font-size:12.5px;background:var(--red-dim);padding:10px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>Distributed AI Inference Engine</h1>
+        <div class="sub">FastAPI · Redis · PostgreSQL · multiprocessing workers</div>
+      </div>
+    </div>
+    <div class="status-pill" id="status-pill"><span class="led"></span><span id="status-text">checking...</span></div>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: submit panel -->
+    <section class="card">
+      <h2>Submit a job</h2>
+      <div class="tabs" id="tabs"></div>
+
+      <div id="tab-text" style="display:none">
+        <label class="field-label" id="text-label">Text</label>
+        <textarea id="text-input" rows="5" placeholder="Type something..."></textarea>
+      </div>
+
+      <div id="tab-image" style="display:none">
+        <label class="field-label">Image</label>
+        <div class="dropzone" id="dropzone">
+          <div id="dropzone-text">Click to choose an image</div>
+          <img id="preview-img" style="display:none">
+        </div>
+        <input type="file" id="image-input" accept="image/*" style="display:none">
+      </div>
+
+      <button class="primary" id="submit-btn">Submit</button>
+
+      <div id="result-wrap">
+        <div class="result-placeholder" id="result-placeholder">Result will appear here</div>
+        <div id="result-content" style="display:none"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: dashboard -->
+    <aside>
+      <div class="card">
+        <h2>Live status</h2>
+        <div class="stat-row">
+          <div class="stat"><div class="n" id="queue-depth">–</div><div class="l">queue depth</div></div>
+          <div class="stat"><div class="n" id="alive-count">–</div><div class="l">workers alive</div></div>
+        </div>
+        <div class="worker-grid" id="worker-grid"></div>
+        <div class="legend">
+          <span><i style="background:var(--green)"></i>idle</span>
+          <span><i style="background:var(--orange)"></i>busy</span>
+          <span><i style="background:#d1d5db"></i>dead</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Job history</h2>
+        <table>
+          <thead><tr><th>Task</th><th>Status</th><th>Time</th></tr></thead>
+          <tbody id="history-body"></tbody>
+        </table>
+        <div class="empty" id="history-empty">No jobs submitted yet</div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const TABS = [
+  {id:"sentiment", label:"Sentiment", kind:"text", placeholder:"I love how this turned out..."},
+  {id:"summarization", label:"Summary", kind:"text", placeholder:"Paste a paragraph to summarize..."},
+  {id:"image_classification", label:"Classify", kind:"image"},
+  {id:"object_detection", label:"Detect", kind:"image"},
+];
+
+let currentTab = TABS[0];
+let currentImageDataUrl = null;
+const jobs = new Map(); // job_id -> {task_type, input_preview, status, result, error, submittedAt}
+
+const tabsEl = document.getElementById("tabs");
+TABS.forEach(t => {
+  const el = document.createElement("div");
+  el.className = "tab" + (t.id === currentTab.id ? " active" : "");
+  el.textContent = t.label;
+  el.onclick = () => selectTab(t.id);
+  el.dataset.id = t.id;
+  tabsEl.appendChild(el);
+});
+
+function selectTab(id) {
+  currentTab = TABS.find(t => t.id === id);
+  document.querySelectorAll(".tab").forEach(el => el.classList.toggle("active", el.dataset.id === id));
+  document.getElementById("tab-text").style.display = currentTab.kind === "text" ? "block" : "none";
+  document.getElementById("tab-image").style.display = currentTab.kind === "image" ? "block" : "none";
+  if (currentTab.kind === "text") {
+    document.getElementById("text-label").textContent = currentTab.label + " input";
+    document.getElementById("text-input").placeholder = currentTab.placeholder;
+  }
+}
+selectTab(currentTab.id);
+
+const dropzone = document.getElementById("dropzone");
+const imageInput = document.getElementById("image-input");
+dropzone.onclick = () => imageInput.click();
+imageInput.onchange = async () => {
+  const file = imageInput.files[0];
+  if (!file) return;
+  currentImageDataUrl = await fileToDataUrl(file);
+  document.getElementById("preview-img").src = currentImageDataUrl;
+  document.getElementById("preview-img").style.display = "block";
+  document.getElementById("dropzone-text").textContent = file.name;
+};
+
+function fileToDataUrl(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById("submit-btn").onclick = submitJob;
+
+async function submitJob() {
+  const btn = document.getElementById("submit-btn");
+  let input, preview;
+
+  if (currentTab.kind === "text") {
+    const text = document.getElementById("text-input").value.trim();
+    if (!text) return showPlaceholder("Type some text first.");
+    input = {text};
+    preview = {type:"text", text};
+  } else {
+    if (!currentImageDataUrl) return showPlaceholder("Choose an image first.");
+    input = {image_base64: currentImageDataUrl.split(",")[1]};
+    preview = {type:"image", dataUrl: currentImageDataUrl};
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Submitting...";
+
+  try {
+    const res = await fetch("/submit", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({task_type: currentTab.id, input})
+    });
+    const job = await res.json();
+
+    jobs.set(job.job_id, {
+      task_type: currentTab.id, preview, status: "pending",
+      result: null, error: null, submittedAt: new Date()
+    });
+    renderHistory();
+    renderResultFor(job.job_id);
+    pollResult(job.job_id);
+  } catch (e) {
+    showPlaceholder("Could not reach the API. Is the server running?");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Submit";
+  }
+}
+
+async function pollResult(jobId) {
+  for (let i = 0; i < 60; i++) {
+    const res = await fetch("/result/" + jobId);
+    const data = await res.json();
+    const job = jobs.get(jobId);
+    job.status = data.status;
+    job.result = data.result;
+    job.error = data.error;
+    renderHistory();
+    if (data.status === "completed" || data.status === "failed") {
+      renderResultFor(jobId);
+      return;
+    }
+    if (jobId === currentlyViewedJobId) renderResultFor(jobId);
+    await new Promise(r => setTimeout(r, 400));
+  }
+}
+
+let currentlyViewedJobId = null;
+
+function showPlaceholder(text) {
+  document.getElementById("result-placeholder").style.display = "block";
+  document.getElementById("result-placeholder").textContent = text;
+  document.getElementById("result-content").style.display = "none";
+}
+
+function renderResultFor(jobId) {
+  currentlyViewedJobId = jobId;
+  const job = jobs.get(jobId);
+  const placeholder = document.getElementById("result-placeholder");
+  const content = document.getElementById("result-content");
+
+  if (job.status === "pending" || job.status === "processing") {
+    placeholder.style.display = "block";
+    placeholder.innerHTML = `<span class="badge processing">●</span> &nbsp;${job.status}...`;
+    content.style.display = "none";
+    return;
+  }
+
+  placeholder.style.display = "none";
+  content.style.display = "block";
+
+  if (job.status === "failed") {
+    content.innerHTML = `<div class="err-text">${escapeHtml(job.error || "Job failed")}</div>`;
+    return;
+  }
+
+  if (job.task_type === "sentiment") {
+    const r = job.result;
+    const pos = r.label === "POSITIVE";
+    content.innerHTML = `
+      <div class="sentiment-result">
+        <div class="sentiment-label ${pos ? "positive" : "negative"}">${r.label}</div>
+        <div class="score-bar-track"><div class="score-bar-fill ${pos?"positive":"negative"}" style="width:${r.score*100}%"></div></div>
+        <div style="color:var(--text-faint);font-size:12px">confidence: ${(r.score*100).toFixed(1)}%</div>
+      </div>`;
+  } else if (job.task_type === "summarization") {
+    content.innerHTML = `<blockquote class="summary">${escapeHtml(job.result.summary)}</blockquote>`;
+  } else if (job.task_type === "image_classification") {
+    const preds = job.result.predictions;
+    const max = Math.max(...preds.map(p => p.score));
+    content.innerHTML = `
+      <img src="${job.preview.dataUrl}" style="width:100%;max-height:200px;object-fit:contain;border-radius:8px;background:var(--bg);margin-bottom:12px">
+      ${preds.map(p => `
+        <div class="pred-row">
+          <div class="lbl" title="${escapeHtml(p.label)}">${escapeHtml(p.label)}</div>
+          <div class="track"><div class="fill" style="width:${(p.score/max*100)}%"></div></div>
+          <div class="pct">${(p.score*100).toFixed(1)}%</div>
+        </div>`).join("")}
+    `;
+  } else if (job.task_type === "object_detection") {
+    content.innerHTML = `<div class="canvas-wrap"><canvas id="det-canvas"></canvas></div><div class="det-list" id="det-list"></div>`;
+    drawDetections(job);
+  }
+}
+
+function drawDetections(job) {
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.getElementById("det-canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+
+    const colors = ["#4f46e5", "#16a34a", "#d97706", "#dc2626", "#0891b2", "#9333ea"];
+    const detections = job.result.detections || [];
+    const list = document.getElementById("det-list");
+
+    detections.forEach((d, i) => {
+      const color = colors[i % colors.length];
+      const b = d.box;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(2, img.naturalWidth / 250);
+      ctx.strokeRect(b.xmin, b.ymin, b.xmax - b.xmin, b.ymax - b.ymin);
+      ctx.fillStyle = color;
+      const fontSize = Math.max(14, img.naturalWidth / 40);
+      ctx.font = `${fontSize}px sans-serif`;
+      const label = `${d.label} ${(d.score*100).toFixed(0)}%`;
+      const textW = ctx.measureText(label).width;
+      ctx.fillRect(b.xmin, Math.max(0, b.ymin - fontSize - 4), textW + 8, fontSize + 4);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(label, b.xmin + 4, Math.max(fontSize, b.ymin - 4));
+
+      const chip = document.createElement("span");
+      chip.className = "det-chip";
+      chip.style.background = color + "22";
+      chip.style.color = color;
+      chip.textContent = label;
+      list.appendChild(chip);
+    });
+
+    if (detections.length === 0) {
+      list.innerHTML = `<span style="color:var(--text-faint);font-size:12.5px">No objects detected above threshold</span>`;
+    }
+  };
+  img.src = job.preview.dataUrl;
+}
+
+function renderHistory() {
+  const body = document.getElementById("history-body");
+  const empty = document.getElementById("history-empty");
+  const entries = [...jobs.entries()].reverse().slice(0, 20);
+
+  if (entries.length === 0) {
+    body.innerHTML = "";
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  body.innerHTML = entries.map(([id, job]) => `
+    <tr class="job-row" data-id="${id}">
+      <td class="task-tag">${labelFor(job.task_type)}</td>
+      <td><span class="badge ${job.status}">${job.status}</span></td>
+      <td style="color:var(--text-faint)">${job.submittedAt.toLocaleTimeString()}</td>
+    </tr>
+  `).join("");
+
+  body.querySelectorAll("tr.job-row").forEach(row => {
+    row.onclick = () => renderResultFor(row.dataset.id);
+  });
+}
+
+function labelFor(taskType) {
+  return TABS.find(t => t.id === taskType)?.label || taskType;
+}
+
+function escapeHtml(s) {
+  const div = document.createElement("div");
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+async function refreshDashboard() {
+  try {
+    const [statsRes, workersRes, healthRes] = await Promise.all([
+      fetch("/stats"), fetch("/workers"), fetch("/")
+    ]);
+    if (!healthRes.ok) throw new Error();
+    setOnline(true);
+
+    const stats = await statsRes.json();
+    const workers = await workersRes.json();
+
+    document.getElementById("queue-depth").textContent = stats.queue_depth;
+    document.getElementById("alive-count").textContent = workers.alive_count + " / " + workers.total_count;
+
+    const grid = document.getElementById("worker-grid");
+    grid.innerHTML = "";
+    workers.workers.forEach(w => {
+      const dot = document.createElement("div");
+      dot.className = "w-dot " + (!w.alive ? "dead" : w.status);
+      dot.title = `worker ${w.worker_id} (pid ${w.pid}): ${w.alive ? w.status : "dead"}`;
+      grid.appendChild(dot);
+    });
+    if (workers.workers.length === 0) {
+      grid.innerHTML = `<span style="color:var(--text-faint);font-size:12px">No workers running</span>`;
+    }
+  } catch (e) {
+    setOnline(false);
+  }
+}
+
+function setOnline(isOnline) {
+  document.getElementById("status-pill").classList.toggle("offline", !isOnline);
+  document.getElementById("status-text").textContent = isOnline ? "API online" : "API unreachable";
+}
+
+refreshDashboard();
+setInterval(refreshDashboard, 2000);
+</script>
+</body>
+</html>

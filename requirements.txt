@@ -1,0 +1,18 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+psycopg2-binary==2.9.10
+pydantic==2.10.4
+
+# AI / ML
+torch==2.7.1
+transformers==4.51.3
+pillow==11.0.0
+timm==1.0.12
+requests==2.32.3
+
+# Phase 2+ (Redis / multiprocessing) — multiprocessing is stdlib, listed for clarity
+redis==5.2.1
+
+# Benchmarking (Phase 4)
+httpx==0.28.1
